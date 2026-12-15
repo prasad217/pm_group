@@ -26,6 +26,6 @@ for name,cmd in checks:
  elif r.returncode==0:entry['detail']=json.loads(r.stdout.strip())
  results.append(entry);print(name,entry['status'],flush=True)
  if r.returncode:print(output[-12000:]);break
-summary={'scope':'Offline synthetic data only. No live SAP execution or Windows PAD import.','runtimes':{'node':subprocess.check_output([node,'--version'],text=True).strip(),'powershell':subprocess.check_output([ps,'-NoLogo','-NoProfile','-Command','$PSVersionTable.PSVersion.ToString()'],text=True).strip()},'checks':results,'nativePADImport':'NOT_RUN','windowsPowerShell51Runtime':'NOT_RUN','liveSAP':'NOT_RUN','originalWorkbook':'UNAVAILABLE_USER_AUTHORIZED_SYNTHETIC'}
+summary={'scope':'Offline synthetic tests only. Read-only DEV findings supplied by requester; no live SAP execution by the test runner or Windows PAD import.','runtimes':{'node':subprocess.check_output([node,'--version'],text=True).strip(),'powershell':subprocess.check_output([ps,'-NoLogo','-NoProfile','-Command','$PSVersionTable.PSVersion.ToString()'],text=True).strip()},'checks':results,'nativePADImport':'NOT_RUN','windowsPowerShell51Runtime':'NOT_RUN','liveSAP':'NOT_RUN','liveCreation':'NOT_VALIDATED','populatedExclusionsDEV':'PENDING_POSITIVE_CONTROL','devReadDiagnostics':'CONFIRMED_BY_REQUESTER','originalWorkbook':'UNAVAILABLE_USER_AUTHORIZED_SYNTHETIC'}
 (ROOT/'results').mkdir(exist_ok=True);(ROOT/'results/offline-tests.json').write_text(json.dumps(summary,indent=2)+'\n')
 if len(results)!=len(checks) or any(r['status']!='PASS' for r in results):raise SystemExit(1)

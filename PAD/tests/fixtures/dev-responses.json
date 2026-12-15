@@ -1,0 +1,276 @@
+{
+  "provenance": {
+    "devReportedShapes": [
+      "User.status=t",
+      "UserAccount.userType=employee",
+      "UserAccount.accountStatus=ACTIVE",
+      "expanded d object",
+      "membership d array",
+      "empty dgExcludePools omitted",
+      "username differs from userId"
+    ],
+    "data": "Entirely synthetic identifiers and names; no tenant payloads copied.",
+    "positiveControl": "Constructed offline fixture. No populated-exclusion DEV response has yet been supplied."
+  },
+  "users": {
+    "d": {
+      "results": [
+        {
+          "userId": "DEMO_001",
+          "username": "demo.one",
+          "defaultFullName": "Synthetic Employee One",
+          "status": "t"
+        },
+        {
+          "userId": "DEMO_002",
+          "username": "demo.two",
+          "defaultFullName": "Synthetic Employee Two",
+          "status": "t"
+        }
+      ]
+    }
+  },
+  "accounts": {
+    "d": {
+      "results": [
+        {
+          "username": "demo.one",
+          "userType": "employee",
+          "accountStatus": "ACTIVE"
+        },
+        {
+          "username": "demo.two",
+          "userType": "employee",
+          "accountStatus": "ACTIVE"
+        }
+      ]
+    }
+  },
+  "reference": {
+    "d": {
+      "groupID": "1",
+      "groupName": "REFERENCE",
+      "groupType": "permission",
+      "staticGroup": false,
+      "userType": null,
+      "dgIncludePools": {
+        "results": [
+          {
+            "filters": {
+              "results": [
+                {
+                  "field": {
+                    "name": "user"
+                  },
+                  "expressions": {
+                    "results": [
+                      {
+                        "operator": {
+                          "token": "eq"
+                        },
+                        "values": {
+                          "results": [
+                            {
+                              "fieldValue": "DEMO_001",
+                              "externalCode": null
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "operator": {
+                          "token": "eq"
+                        },
+                        "values": {
+                          "results": [
+                            {
+                              "fieldValue": "DEMO_002",
+                              "externalCode": null
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    }
+  },
+  "persisted": {
+    "d": {
+      "groupID": "12",
+      "groupName": "DEMO_RBP_001",
+      "groupType": "permission",
+      "staticGroup": false,
+      "userType": null,
+      "dgIncludePools": {
+        "results": [
+          {
+            "filters": {
+              "results": [
+                {
+                  "field": {
+                    "name": "user"
+                  },
+                  "expressions": {
+                    "results": [
+                      {
+                        "operator": {
+                          "token": "eq"
+                        },
+                        "values": {
+                          "results": [
+                            {
+                              "fieldValue": "DEMO_001",
+                              "externalCode": null
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "operator": {
+                          "token": "eq"
+                        },
+                        "values": {
+                          "results": [
+                            {
+                              "fieldValue": "DEMO_002",
+                              "externalCode": null
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    }
+  },
+  "membership": {
+    "d": [
+      {
+        "userId": "DEMO_001"
+      },
+      {
+        "userId": "DEMO_002"
+      }
+    ]
+  },
+  "exclusionControl": {
+    "d": {
+      "groupID": "2",
+      "groupName": "SYNTHETIC_EXCLUSION_CONTROL",
+      "groupType": "permission",
+      "staticGroup": false,
+      "userType": null,
+      "dgIncludePools": {
+        "results": [
+          {
+            "filters": {
+              "results": [
+                {
+                  "field": {
+                    "name": "user"
+                  },
+                  "expressions": {
+                    "results": [
+                      {
+                        "operator": {
+                          "token": "eq"
+                        },
+                        "values": {
+                          "results": [
+                            {
+                              "fieldValue": "DEMO_001",
+                              "externalCode": null
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "operator": {
+                          "token": "eq"
+                        },
+                        "values": {
+                          "results": [
+                            {
+                              "fieldValue": "DEMO_002",
+                              "externalCode": null
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "operator": {
+                          "token": "eq"
+                        },
+                        "values": {
+                          "results": [
+                            {
+                              "fieldValue": "DEMO_EXCLUDED",
+                              "externalCode": null
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "dgExcludePools": {
+        "results": [
+          {
+            "filters": {
+              "results": [
+                {
+                  "field": {
+                    "name": "user"
+                  },
+                  "expressions": {
+                    "results": [
+                      {
+                        "operator": {
+                          "token": "eq"
+                        },
+                        "values": {
+                          "results": [
+                            {
+                              "fieldValue": "DEMO_EXCLUDED",
+                              "externalCode": null
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    }
+  },
+  "exclusionControlMembership": {
+    "d": [
+      {
+        "userId": "DEMO_001"
+      },
+      {
+        "userId": "DEMO_002"
+      }
+    ]
+  }
+}

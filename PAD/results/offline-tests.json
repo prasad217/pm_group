@@ -1,5 +1,5 @@
 {
-  "scope": "Offline synthetic data only. No live SAP execution or Windows PAD import.",
+  "scope": "Offline synthetic tests only. Read-only DEV findings supplied by requester; no live SAP execution by the test runner or Windows PAD import.",
   "runtimes": {
     "node": "v24.24.0",
     "powershell": "7.4.6"
@@ -8,42 +8,42 @@
     {
       "check": "engine",
       "status": "PASS",
-      "seconds": 0.458,
-      "tests": 50,
-      "pass": 50,
+      "seconds": 0.459,
+      "tests": 105,
+      "pass": 105,
       "fail": 0,
       "skipped": 0
     },
     {
       "check": "browser",
       "status": "PASS",
-      "seconds": 2.207,
-      "tests": 23,
-      "pass": 23,
+      "seconds": 2.557,
+      "tests": 24,
+      "pass": 24,
       "fail": 0,
       "skipped": 0
     },
     {
       "check": "powershell_state",
       "status": "PASS",
-      "seconds": 1.168,
-      "assertions": 27
+      "seconds": 1.266,
+      "assertions": 30
     },
     {
       "check": "workbook_negative",
       "status": "PASS",
-      "seconds": 1.098,
+      "seconds": 1.159,
       "assertions": 23
     },
     {
       "check": "integration",
       "status": "PASS",
-      "seconds": 3.233,
+      "seconds": 3.041,
       "detail": {
         "status": "PASS",
         "groupsPlanned": 3,
         "groupsCreatedInSyntheticServer": 3,
-        "requests": 79,
+        "requests": 83,
         "writes": 3,
         "liveSAP": "NOT_RUN"
       }
@@ -51,7 +51,7 @@
     {
       "check": "embedded_pages",
       "status": "PASS",
-      "seconds": 0.893,
+      "seconds": 0.903,
       "detail": {
         "pages": 5,
         "embeddedScripts": [
@@ -94,5 +94,8 @@
   "nativePADImport": "NOT_RUN",
   "windowsPowerShell51Runtime": "NOT_RUN",
   "liveSAP": "NOT_RUN",
+  "liveCreation": "NOT_VALIDATED",
+  "populatedExclusionsDEV": "PENDING_POSITIVE_CONTROL",
+  "devReadDiagnostics": "CONFIRMED_BY_REQUESTER",
   "originalWorkbook": "UNAVAILABLE_USER_AUTHORIZED_SYNTHETIC"
 }

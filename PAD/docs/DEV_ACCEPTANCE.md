@@ -1,42 +1,61 @@
-# Remaining blockers and DEV acceptance
+# DEV diagnostics and remaining acceptance
 
-No live SAP session or Windows PAD runtime was exercised during development. These are required acceptance steps, not completed results.
+## Confirmed read-only DEV diagnostics
 
-## Blocking prerequisites
+The requester supplied these findings for the baseline implementation. They are DEV observations reported by the requester, not live executions by the offline test runner:
 
-1. **PAD import/runtime:** paste the five native pages into the target Windows PAD build. Confirm all actions bind, the first Main action can be edited, shared variables resolve, and PowerShell/JavaScript return values are delivered unchanged. Offline action-name and parser checks cannot substitute for native import.
-2. **Authenticated API route:** prove the exact DEV UI origin supports same-origin OData using the existing Chrome session, without copying session secrets. A 401/403/404, HTML login, CSP/extension restriction, or unavailable route blocks execution. The HAR files provide no proof of API session access. If unavailable, an approved API authentication bridge or separately evidenced UI workflow remains necessary.
-3. **Metadata and permissions:** validate the actual User, UserAccount, DynamicGroup and DGField schema, full read population, group functions and upsert permissions. Verify `DGField('user')` exists and maps to UI User. Require `eq` and confirm its `fieldValue` accepts User.userId, including an account whose username differs from its ID. Do not silently use the documented `std_username` example for this User-category task.
-4. **Payload/readback qualification:** create an isolated, unassigned test group in DEV after reviewing the exact intent. Confirm omission of server-generated people-pool/filter IDs is accepted, an omitted userType creates Employee, one equality expression per ID is OR membership, empty exclude pools persist correctly, returned groupID casing/type matches metadata, and the membership function's response/pagination matches the adapter. Any difference requires a reviewed source change and relevant offline rerun, not a guessed schema patch in production.
-5. **Reference group:** supply a known readable dynamic Employee group ID to exercise definition and membership APIs before the first create. The flow cannot infer a safe reference ID from the provided captures.
-6. **Single writer and private state:** use one shared local reports root for that tenant's operators. Stop other group writers for the batch. Restrict its filesystem ACL to authorized operators. Keep run state for recovery; do not put it in this public repository.
+- Same-origin authenticated OData works and CSRF token retrieval succeeds.
+- Required metadata entities, properties and function parameters match. `DGField('user')` is String and supports `eq`.
+- Active User records return `status="t"`. Both `t` and `active` filters select active records in this tenant. Version 1.0.1 explicitly requests `status eq 't'` and requires returned `t`.
+- UserAccount returns `userType="employee"` and `accountStatus="ACTIVE"`. Employee type comparison now trims and normalizes case; account status remains strict.
+- Expanded-group readback returns an object; membership returns an array. Username and userId can differ.
+- Two no-exclusion reference groups have exact agreement between criterion IDs and effective membership IDs. Both omit `dgExcludePools` when empty.
 
-## Acceptance cases
+**Still pending:** a populated-exclusion positive control and all live creation tests. Neither exclusion interpretation nor live creation is marked DEV validated. Native Windows PAD import and Windows PowerShell 5.1 execution have not been established by the offline suite.
+
+## Required exclusion positive control
+
+Configure these values locally in Main's first PowerShell action; the repository defaults are blank:
+
+| Setting | Meaning |
+|---|---|
+| `referenceGroupId` | A known dynamic Employee permission group with one User/eq include pool and no exclusions |
+| `exclusionReferenceGroupId` | A different known dynamic Employee permission group with populated User/eq exclusions |
+| `exclusionReferenceUserIds` | Array of the exact known excluded user IDs, stored as strings |
+
+The positive control is a read of an existing group. This implementation does not create it. It must have one complete User/eq include pool and one complete User/eq exclude pool, with the known excluded IDs also in the include criteria. Preflight checks the returned group ID, `groupType=permission`, `staticGroup=false`, `userType=null`, populated exclusion data, exact expected excluded IDs, User field, eq operator, uniqueness, and complete well-formed nested collections. Deferred/paginated data and malformed wrappers fail. An independent membership read must equal the include IDs minus the excluded IDs.
+
+Only after this succeeds in the current run may an absent `dgExcludePools` property represent empty exclusions for a Phase 1 definition. Explicit null, malformed, deferred, paginated or populated exclusion definitions are always rejected for Phase 1. Explicit empty arrays and complete `{results:[]}` wrappers remain valid. The populated positive-control group is the sole special validation case; it is never processed as a Phase 1 target.
+
+Qualification is bound to the configured origin, control ID, expected excluded IDs and engine version. Every resume discards qualification and repeats preflight. Baseline checkpoints retain their schema, frozen IDs, intents, worker fencing and no-replay behavior; the two new control settings are read from local Main configuration on resume.
+
+## Behavior while evidence is pending
+
+Keep `mode='Plan'`, `devValidated=$false` and `exclusiveWriter=$false`.
+
+Plan continues read-only metadata, field, reference membership, user resolution, inventory and identity diagnostics if the exclusion control is missing or fails. It records `NOT_VALIDATED` and the failure code in `execution.json` diagnostics. A reference omission is labelled `EXCLUSION_OMISSION_UNQUALIFIED`, never verified empty. New-group outcomes are `PLANNED_DIAGNOSTIC_ONLY`; they leave an actionable failure report and a nonzero final result. Existing omitted-exclusion definitions cannot be marked verified without qualification.
+
+Execute halts in preflight if the control is missing or fails. No create/save intent is dispatched in that case. A passed runtime control does not set `devValidated`, does not mark the release DEV validated, and does not establish live creation success.
+
+## Remaining acceptance cases
 
 | Case | Required observation |
 |---|---|
-| Plan with synthetic accounts | Unique IDs, active Employee validation, zero writes |
-| Two/multiple members | Correct User criterion and exact independent effective ID set |
-| Duplicate display names | Group fails before save; explicit ID/username restriction resolves ambiguity |
-| Username differs from ID | User category stores the unique user ID and readback agrees |
-| Existing identical name and criteria | Verified skip; no save call |
-| Existing conflicting/static/external group | Failure with no replacement |
-| Repeated aliases/leading-zero ID | Deduplicated membership; ID remains text |
-| Save success | Upsert INSERTED plus independent full criteria and membership readback |
-| Timeout/403/throttle after intent | Halt; no automatic create retry |
-| Terminate after intent before dispatch | Resume investigates without create, even if no group exists |
-| Terminate after server commit before receipt | Resume reconciles the group without another create |
-| Concurrent old worker | Disk ownership fenced; previous requests terminated before resume |
-| Asynchronous membership lag | Remains unconfirmed until a later fresh reconciliation agrees |
-| Wrong tab/logout/navigation | Origin/authentication guard stops processing and preserves checkpoint |
-| Workbook changes | Resume rejects a different workbook hash |
-| Partial invalid workbook | Invalid rows reported; valid rows can finish; final exit indicates failures |
-| Disk denied/full/native browser error | Inspect PAD's native error and last durable checkpoint; do not bypass unresolved intents |
+| Native PAD import | All five pages paste and bind on the installed Windows PAD build |
+| Populated exclusion control | Known User/eq exclusions and exact excluded IDs are visible, complete, and corroborated by effective membership |
+| Unqualified Plan | Read diagnostics run, omitted exclusions remain unqualified, zero writes |
+| Unqualified Execute | Preflight halt before any create |
+| Status/account variations | `t` returned for active Users; employee comparison is case normalized; inactive/non-employee records fail |
+| Unique resolution | Ambiguous names or username/ID collisions fail; selected User.userId is stored even when username differs |
+| Existing matching/conflicting groups | Independent verified skip or failure, with no replacement |
+| First isolated live create | Review intent, confirm accepted payload without generated pool/filter IDs, Employee group kind, and OR membership |
+| Independent post-save verification | Full persisted criteria and exact effective IDs match after INSERTED |
+| Exclusion negatives | Populated, deferred, paginated, null and malformed Phase 1 exclusions fail before verification |
+| Save timeout/403/throttle | Halt without automatic POST retry |
+| Crash before dispatch/after server commit | Resume reconciles without another create; uncertain absence remains blocked |
+| Worker/tenant protections | Origin guard, shared private reports root, worker fencing and old-request termination hold |
+| Membership lag | Unconfirmed until later fresh reconciliation agrees |
+| Disk/native-action failures | Inspect PAD error and last durable checkpoint; never bypass unresolved intents |
+| Original workbook | Validate actual headers, layout, cell types and delimiters when available |
 
-## Original workbook
-
-The requester confirmed it is unavailable locally and authorized a synthetic workbook with the specified eight columns. Test the original workbook once it arrives: actual sheet name, first header row, heading punctuation, hidden/merged layout, numeric/text IDs, formulas and member delimiter conventions. The strict reader rejects unsupported representations instead of interpreting a screenshot as reliable workbook data. No original-workbook compatibility claim has been made.
-
-## Release decision
-
-Keep Plan mode until these prerequisites pass. `devValidated` and `exclusiveWriter` are operator-set local values recording completed validation and coordination. They are not automatic approvals. Keep groups unassigned during DEV testing and inspect the UI independently. This implementation does not assign permission roles or delete test groups.
+Keep groups unassigned during approved live creation testing. Pause other group writers and retain private run state. The flow never assigns permission roles or deletes groups. Do not commit tenant configuration, group IDs, employee identities, tokens, captures or run reports.

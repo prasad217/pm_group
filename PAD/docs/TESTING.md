@@ -17,7 +17,7 @@ The browser suite launches an isolated headless profile and intercepts all page 
 
 The runner rebuilds the five pages from source and records a sanitized summary in `results/offline-tests.json`. It checks:
 
-- Name/ID resolution, ambiguity, active Employee validation, group conflicts, create-only behavior, independent criteria/membership readback, pagination, upsert item errors, transport failures and reconciliation.
+- DEV-shaped synthetic regression fixtures (`t`, lowercase employee, distinct username/ID, object definition, array membership, omitted empty exclusions), fail-closed populated-exclusion controls, diagnostic-only Plan behavior, strict Phase 1 exclusion rejection, name/ID resolution, ambiguity, active Employee validation, group conflicts, create-only behavior, independent criteria/membership readback, pagination, upsert item errors, transport failures and reconciliation.
 - Real Chrome DOMParser metadata validation, URL/origin restrictions, nonce reuse, polling deduplication, sanitized errors, write guards and no POST retries.
 - Production PowerShell boot, workbook parsing, locking, revisions, receipt correlation, flushed intents, crash-before-checkpoint recovery, worker fencing and reports.
 - Mutated XLSX copies: both duplicate occurrences, Unicode-equivalent names, invalid Phase 1 fields, numeric IDs, delimiters, formulas, hidden rows/sheets, merged cells, headers, absent XML and expanded archive bounds.
@@ -26,4 +26,4 @@ The runner rebuilds the five pages from source and records a sanitized summary i
 
 The generated sample workbook was visually rendered and its saved fonts, print settings, headers and absence of formulas checked. It contains synthetic values only. Its dropdowns assist editing but the runtime reader validates the actual cell content independently.
 
-Passing these checks establishes offline behavior under the tested runtimes. It does not establish Windows PowerShell 5.1 execution, native PAD import, SAP permissions, browser/API authentication, tenant metadata, live payload acceptance, original workbook layout or production speed. See [DEV acceptance](DEV_ACCEPTANCE.md).
+The populated-exclusion fixture is a constructed test case. Actual populated-exclusion DEV evidence is still pending; passing it offline does not validate that capability in DEV. Passing these checks establishes offline behavior under the tested runtimes. It does not establish Windows PowerShell 5.1 execution, native PAD import, complete SAP permissions, per-run authentication/metadata, live payload acceptance, original workbook layout or production speed. See [DEV acceptance](DEV_ACCEPTANCE.md).

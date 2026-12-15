@@ -7,24 +7,27 @@ const child=spawn(ps,['-NoLogo','-NoProfile','-File',path.join(__dirname,'rpc.ps
 const waiting=[];rl.createInterface({input:child.stdout}).on('line',line=>{const p=waiting.shift();if(!p)throw Error(line);try{const r=JSON.parse(line);if(!r.ok)p.reject(Error(r.error));else p.resolve(r.result);}catch(e){p.reject(e);}});
 function rpc(p){return new Promise((resolve,reject)=>{waiting.push({resolve,reject});child.stdin.write(JSON.stringify(p)+'\n');});}
 const encode=x=>Buffer.from(JSON.stringify(x)).toString('base64'),decode=s=>JSON.parse(Buffer.from(s,'base64').toString('utf8'));
-const users=[{userId:'DEMO_001',username:'demo.one',defaultFullName:'Synthetic Employee One',status:'active'},{userId:'DEMO_002',username:'demo.two',defaultFullName:'Synthetic Employee Two',status:'active'}];
+const fixtures=require('./fixtures/dev-responses.json');
+const users=fixtures.users.d.results;
 const definitions=new Map();let writes=0,requests=0;
 function response(r){
  requests++;let b;const u=new URL(r.path,'https://dev.invalid/odata/v2/');
- const expanded=(name,id)=>({...E.payload(name,users.map(x=>x.userId)),groupID:id,staticGroup:false,userType:null});
+ const expanded=(name,id)=>{const g={...E.payload(name,users.map(x=>x.userId)),groupID:id,staticGroup:false,userType:null};delete g.dgExcludePools;return g;};
  if(r.tag==='metadata')b={validated:true};
  else if(r.tag==='userField')b={d:{name:'user',dataType:'String',allowedOperators:{results:[{token:'eq'}]}}};
+ else if(r.tag==='exclusionControlDefinition')b=fixtures.exclusionControl;
+ else if(r.tag.startsWith('exclusionControlMembers:'))b=fixtures.exclusionControlMembership;
  else if(r.tag==='referenceDefinition')b={d:expanded('REFERENCE','1')};
  else if(u.pathname.endsWith('/DynamicGroup'))b={d:{results:[...definitions.values()]}};
  else if(u.pathname.endsWith('/User')){const filter=u.searchParams.get('$filter');b={d:{results:users.filter(x=>[x.userId,x.username,x.defaultFullName].some(v=>filter.includes("'"+v+"'")))}};}
- else if(u.pathname.endsWith('/UserAccount')){const filter=u.searchParams.get('$filter');b={d:{results:users.filter(x=>filter.includes("'"+x.username+"'")).map(x=>({username:x.username,userType:'EMPLOYEE',accountStatus:'ACTIVE'}))}};}
+ else if(u.pathname.endsWith('/UserAccount')){const filter=u.searchParams.get('$filter');b={d:{results:users.filter(x=>filter.includes("'"+x.username+"'")).map(x=>({username:x.username,userType:'employee',accountStatus:'ACTIVE'}))}};}
  else if(u.pathname.endsWith('/upsert')){writes++;const id=String(writes+100);definitions.set(id,expanded(r.body.groupName,id));b={d:[{key:id,status:'OK',editStatus:'INSERTED',httpCode:201}]};}
  else if(u.pathname.endsWith('/getExpandedDynamicGroupById')){const id=u.searchParams.get('groupId').slice(0,-1);b={d:definitions.get(id)};}
- else if(u.pathname.endsWith('/getUsersByDynamicGroup'))b={d:{results:users.map(x=>({userId:x.userId}))}};
+ else if(u.pathname.endsWith('/getUsersByDynamicGroup'))b=fixtures.membership;
  else throw Error('Unexpected endpoint');
  return {status:200,body:b,code:''};
 }
-async function run(mode){const config={workbookPath:path.resolve(__dirname,'../templates/SyntheticPermissionGroups.xlsx'),sheetName:'Permission Groups',expectedOrigin:'https://dev.invalid',mode,referenceGroupId:'1',devValidated:true,exclusiveWriter:true,reportsRoot:root,resumeCheckpoint:'',priorWorkerStopped:false};
+async function run(mode){const config={workbookPath:path.resolve(__dirname,'../templates/SyntheticPermissionGroups.xlsx'),sheetName:'Permission Groups',expectedOrigin:'https://dev.invalid',mode,referenceGroupId:'1',exclusionReferenceGroupId:'2',exclusionReferenceUserIds:['DEMO_EXCLUDED'],devValidated:true,exclusiveWriter:true,reportsRoot:root,resumeCheckpoint:'',priorWorkerStopped:false};
  let control=await rpc({action:'boot',config});assert.equal(control.status,'READY');
  for(let n=0;n<2000;n++){
   const frame=decode(control.frameB64);const tick=E.tick(frame);

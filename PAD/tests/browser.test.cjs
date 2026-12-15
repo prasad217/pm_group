@@ -27,3 +27,13 @@ test('POST is never retried on 503',async()=>{const r=await dispatch({method:'PO
 for(const config of [{mode:'Plan'},{devValidated:false},{exclusiveWriter:false},{expectedOrigin:'https://other.invalid'}])test('Write guard blocks '+JSON.stringify(config),async()=>{const r=await dispatch({method:'POST',path:'upsert',writeBody,config});assert.equal(r.calls,0);assert.equal(r.result.response.status,0);});
 test('POST with groupID cannot replace existing group',async()=>{const r=await dispatch({method:'POST',path:'upsert',writeBody:{...writeBody,groupID:'12'}});assert.equal(r.calls,0);});
 test('Nonce cannot be reused for different request',async()=>{const r=await page.evaluate(()=>{const c={expectedOrigin:'https://dev.invalid'};window.fetch=()=>new Promise(()=>{});PGBrowser.dispatch(c,'a'.repeat(32),{path:'User',method:'GET',write:false,body:null});return PGBrowser.dispatch(c,'a'.repeat(32),{path:'UserAccount',method:'GET',write:false,body:null});});assert.equal(r.response.code,'TRANSPORT_GUARD');});
+test('CSRF fetched in metadata preflight stays browser-local and accompanies synthetic POST',async()=>{
+ const r=await page.evaluate(async xml=>{
+  const c={expectedOrigin:'https://dev.invalid',mode:'Execute',devValidated:true,exclusiveWriter:true};const seen=[];
+  window.fetch=async(url,o)=>{seen.push({url,headers:o.headers});return {status:200,ok:true,headers:new Headers({'x-csrf-token':'synthetic-csrf-token'}),text:async()=>url.endsWith('/$metadata')?xml:JSON.stringify({d:[]})};};
+  async function settle(nonce,request){let r=PGBrowser.dispatch(c,nonce,request);for(let i=0;r.pending&&i<30;i++){await new Promise(resolve=>setTimeout(resolve,10));r=PGBrowser.dispatch(c,nonce,request);}return r;}
+  const read=await settle('b'.repeat(32),{path:'$metadata',method:'GET',write:false,body:null});
+  const write=await settle('c'.repeat(32),{path:'upsert',method:'POST',write:true,body:{__metadata:{uri:'DynamicGroup'},groupName:'DEMO',groupType:'permission'}});
+  return {requested:seen[0].headers['X-CSRF-Token']==='Fetch',forwarded:seen[1].headers['X-CSRF-Token']==='synthetic-csrf-token',leaked:JSON.stringify({read,write}).includes('synthetic-csrf-token')};
+ },metadata());assert.deepEqual(r,{requested:true,forwarded:true,leaked:false});
+});
