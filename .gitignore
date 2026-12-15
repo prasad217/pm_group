@@ -1,0 +1,8 @@
+*.har
+*.xlsx
+*.xlsm
+*.csv
+*.json
+.env*
+__pycache__/
+!examples/*.csv
