@@ -1,0 +1,157 @@
+WebAutomation.ExecuteJavascript BrowserInstance: Browser Javascript: $'''function ExecuteScript(){
+if(window.__PGBuild!=='66bd6a37af09ef1bb59c3d9ca279fc4aa97b92819e2d641ea2549aab90200862'){
+/* Deterministic request planner. No DWR, UI selectors, tokens or customer defaults. */
+(function(root){'use strict';
+const VERSION='1.0.0';
+const list=x=>Array.isArray(x)?x:x&&Array.isArray(x.results)?x.results:[];
+const key=s=>String(s).normalize('NFKC').trim().toLowerCase();
+const same=(a,b)=>JSON.stringify([...new Set(a)].sort())===JSON.stringify([...new Set(b)].sort());
+const lit=s=>"'"+String(s).replace(/'/g,"''")+"'";
+const meta=n=>({uri:n});
+function payload(name,ids){return {__metadata:meta('DynamicGroup'),groupName:name,groupType:'permission',dgIncludePools:[{__metadata:meta('DGPeoplePool'),filters:[{__metadata:meta('DGFilter'),field:{__metadata:meta('DGField'),name:'user'},expressions:ids.map(id=>({__metadata:meta('DGExpression'),operator:{__metadata:meta('DGFieldOperator'),token:'eq'},values:[{__metadata:meta('DGFieldValue'),fieldValue:id}]}))}]}],dgExcludePools:[]};}
+function fullList(x){if(Array.isArray(x))return x;if(x&&Array.isArray(x.results)&&!x.__next&&!x.__deferred)return x.results;throw Error('INCOMPLETE_DEFINITION_COLLECTION');}
+function definition(g,expected){
+ if(!g||g.groupName!==expected.groupName||g.groupType!=='permission'||g.staticGroup!==false||g.userType!==null)throw Error('DEFINITION_KIND_MISMATCH');
+ const inc=fullList(g.dgIncludePools);if(inc.length!==1||!g.dgExcludePools||g.dgExcludePools.__deferred||fullList(g.dgExcludePools).length)throw Error('POOL_MISMATCH');
+ const fs=fullList(inc[0].filters);if(fs.length!==1||fs[0].field?.name!=='user')throw Error('USER_CATEGORY_MISMATCH');
+ const ids=[];const es=fullList(fs[0].expressions);if(!es.length)throw Error('EMPTY_DEFINITION');
+ for(const e of es){if(e.operator?.token!=='eq')throw Error('OPERATOR_MISMATCH');const vs=fullList(e.values);if(vs.length!==1||typeof vs[0].fieldValue!=='string'||vs[0].externalCode)throw Error('VALUE_SHAPE_MISMATCH');ids.push(vs[0].fieldValue);}
+ if(ids.length!==new Set(ids).size||!same(ids,expected.ids))throw Error('DEFINITION_MEMBERS_MISMATCH');
+ return true;
+}
+function tick(f){
+ let group=f.queue[f.cursor];
+ const request=(tag,path,body)=>{const old=f.trace.find(x=>x.tag===tag);if(old){if(!old.response)throw Error('PENDING_RECEIPT');const r=old.response;if(r.status<200||r.status>=300)throw Error('HTTP_'+r.status);return r.body;}
+  throw {request:{tag,path,method:body?'POST':'GET',write:!!body,body:body||null}};};
+ const get=(tag,path)=>request(tag,path);
+ const query=(entity,params)=>entity+'?'+Object.entries({...params,$format:'json'}).map(([k,v])=>k+'='+encodeURIComponent(v)).join('&');
+ const pages=(tag,path)=>{let all=[],seen=new Set();for(let i=0;i<1000;i++){if(seen.has(path))throw Error('PAGING_CYCLE');seen.add(path);const b=get(tag+':'+i,path);if(!b||!b.d||(!Array.isArray(b.d)&&!Array.isArray(b.d.results)))throw Error('COLLECTION_SHAPE');all.push(...list(b.d));if(!b.d.__next)return all;path=b.d.__next;}throw Error('PAGING_LIMIT');};
+ const single=(b)=>{if(!b||!b.d||Array.isArray(b.d)||b.d.results||b.d.__deferred)throw Error('SINGLE_SHAPE');return b.d;};
+ const inventory=tag=>pages(tag,query('DynamicGroup',{$select:'groupID,groupName,groupType,staticGroup,userType'}));
+ const resolve=(token,tag)=>{
+  let value=token,fields=['userId','username','defaultFullName'];const p=/^(id|username|name):(.+)$/i.exec(token);if(p){value=p[2].trim();fields=[{id:'userId',username:'username',name:'defaultFullName'}[p[1].toLowerCase()]];}
+  const users=pages(tag,query('User',{$select:'userId,username,defaultFullName,status',$filter:"status eq 'active' and ("+fields.map(x=>x+' eq '+lit(value)).join(' or ')+')'}));
+  const unique=new Map(users.map(u=>[u.userId,u]));if(unique.size!==1)throw Error(unique.size?'AMBIGUOUS_USER':'USER_NOT_FOUND');
+  const u=[...unique.values()][0];if(typeof u.userId!=='string'||!u.userId||typeof u.username!=='string'||u.status!=='active')throw Error('USER_ID_OR_STATUS');
+  const a=pages(tag+':account',query('UserAccount',{$select:'username,userType,accountStatus',$filter:'username eq '+lit(u.username)}));
+  if(a.length!==1||a[0].username!==u.username||a[0].userType!=='EMPLOYEE'||a[0].accountStatus!=='ACTIVE')throw Error('NOT_ACTIVE_EMPLOYEE');return u;
+ };
+ const verify=(id,g,tag)=>{
+  if(!/^\\d+$/.test(id))throw Error('INVALID_GROUP_ID');
+  definition(single(get(tag+':definition',query('getExpandedDynamicGroupById',{groupId:id+'L'}))),g);
+  const members=pages(tag+':members',query('getUsersByDynamicGroup',{groupId:id+'L',activeOnly:'false'}));
+  if(members.some(u=>typeof u.userId!=='string')||!same(members.map(u=>u.userId),g.ids))throw Error('PERSISTED_MEMBERS_MISMATCH');
+ };
+ try{
+  if(f.phase==='PREFLIGHT'){
+   const schema=get('metadata','$metadata');if(!schema||schema.validated!==true)throw Error('METADATA_NOT_VALIDATED');
+   const field=single(get('userField',query("DGField('user')",{$expand:'allowedOperators'})));
+   if(field.name!=='user'||field.dataType!=='String'||!list(field.allowedOperators).some(x=>x.token==='eq'))throw Error('USER_FIELD_NOT_SUPPORTED');
+   // Before any create, independently exercise readback and membership using a DEV reference group.
+   if(!/^\\d+$/.test(f.config.referenceGroupId||''))throw Error('REFERENCE_GROUP_REQUIRED');
+   const rg=single(get('referenceDefinition',query('getExpandedDynamicGroupById',{groupId:f.config.referenceGroupId+'L'})));
+   if(rg.groupType!=='permission'||rg.staticGroup!==false||rg.userType!==null||!rg.dgIncludePools||!rg.dgExcludePools)throw Error('REFERENCE_GROUP_KIND');
+   pages('referenceMembers',query('getUsersByDynamicGroup',{groupId:f.config.referenceGroupId+'L',activeOnly:'false'}));
+   inventory('initialInventory');f.phase='GROUPS';f.trace=[];return {kind:'STATE',frame:f};
+  }
+  if(!group)return {kind:'COMPLETE',frame:f};
+  if(group.errors.length)return {kind:'OUTCOME',frame:f,outcome:{status:'INVALID_WORKBOOK_ROW',code:group.errors.join(';'),halt:false}};
+  if(!group.ids){
+   const resolved=[];for(let i=0;i<group.members.length;i++){
+    const token=group.members[i];let u=f.userCache['q:'+token];if(!u){u=resolve(token,'resolve:'+i);f.userCache['q:'+token]=u;}resolved.push(u.userId);
+   }
+   group.ids=[...new Set(resolved)].sort();group.payload=payload(group.groupName,group.ids);
+  }
+  const groups=inventory('inventory');const found=groups.filter(x=>key(x.groupName)===key(group.groupName));
+  if(found.length>1)throw Error('DUPLICATE_TENANT_GROUPS');
+  if(found.length){const id=String(found[0].groupID);verify(id,group,'existing');return {kind:'OUTCOME',frame:f,outcome:{status:group.intent?'RECONCILED_VERIFIED':'EXISTS_VERIFIED',groupId:id,code:'',halt:false}};}
+  if(group.intent&&!f.trace.some(x=>x.tag==='create')){
+   // The name may be temporarily absent after an uncertain POST. Never retry it.
+   return {kind:'OUTCOME',frame:f,outcome:{status:'WRITE_UNCONFIRMED',code:'INTENT_WITHOUT_VISIBLE_GROUP',halt:true}};
+  }
+  // Validate membership before saving, with uncached, ID-specific reads.
+  for(let i=0;i<group.ids.length;i++){const u=resolve('id:'+group.ids[i],'validate:'+i);if(u.userId!==group.ids[i])throw Error('MEMBERSHIP_CHANGED');}
+  if(f.config.mode==='Plan')return {kind:'OUTCOME',frame:f,outcome:{status:'PLANNED',code:'',halt:false}};
+  if(f.config.mode!=='Execute'||f.config.devValidated!==true||f.config.exclusiveWriter!==true)throw Error('DEV_VALIDATION_OR_EXCLUSIVE_WRITER_REQUIRED');
+  // Fresh complete inventory immediately before the only allowed write.
+  if(inventory('beforeSave').some(x=>key(x.groupName)===key(group.groupName)))throw Error('GROUP_APPEARED_BEFORE_SAVE');
+  const response=request('create','upsert',group.payload);const entries=list(response?.d);
+  if(entries.length!==1||entries[0].status!=='OK'||entries[0].editStatus!=='INSERTED'||Number(entries[0].httpCode)!==201)throw Error('UPSERT_NOT_INSERTED');
+  const id=String(entries[0].key);verify(id,group,'saved');
+  const after=inventory('afterSave').filter(x=>key(x.groupName)===key(group.groupName));
+  if(after.length!==1||String(after[0].groupID)!==id)throw Error('POST_SAVE_DUPLICATE_OR_ID_MISMATCH');
+  return {kind:'OUTCOME',frame:f,outcome:{status:'CREATED_VERIFIED',groupId:id,code:'',halt:false}};
+ }catch(e){
+  if(e.request)return {kind:'REQUEST',frame:f,request:e.request};
+  const write=f.trace.some(x=>x.write)||!!group?.intent;
+  return {kind:'OUTCOME',frame:f,outcome:{status:write?'WRITE_UNCONFIRMED':f.phase==='PREFLIGHT'?'PREFLIGHT_FAILED':'VALIDATION_FAILED',code:String(e.message||'ENGINE_FAILURE'),halt:write||f.phase==='PREFLIGHT'}};
+ }
+}
+const api={VERSION,tick,payload,definition,key,same};if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.PGEngine=api;
+})(typeof globalThis!=='undefined'?globalThis:this);
+
+/* Attach-only PAD browser transport. Authentication stays in the existing Chrome profile. */
+(function(root){'use strict';
+const slots=new Map();let csrf='';
+function checkMetadata(xml){
+ const doc=new DOMParser().parseFromString(xml,'application/xml');
+ if(doc.getElementsByTagName('parsererror').length)throw Error('INVALID_METADATA_XML');
+ const nodes=(node,name)=>Array.from(node.getElementsByTagNameNS('*',name));
+ const entities={DynamicGroup:['groupID','groupName','groupType','staticGroup','userType'],DGField:['name','dataType'],User:['userId','username','defaultFullName','status'],UserAccount:['username','userType','accountStatus']};
+ for(const [name,props] of Object.entries(entities)){
+  const e=nodes(doc,'EntityType').filter(x=>x.getAttribute('Name')===name);if(e.length!==1)throw Error('METADATA_ENTITY_'+name);
+  const p=nodes(e[0],'Property');if(props.some(x=>!p.some(v=>v.getAttribute('Name')===x)))throw Error('METADATA_PROPERTIES_'+name);
+  for(const prop of props){const expected=name==='DynamicGroup'&&prop==='groupID'?'Edm.Int64':prop==='staticGroup'?'Edm.Boolean':'Edm.String';if(p.find(v=>v.getAttribute('Name')===prop).getAttribute('Type')!==expected)throw Error('METADATA_TYPE_'+name);}
+ }
+ for(const [name,parameters] of Object.entries({getExpandedDynamicGroupById:{groupId:'Edm.Int64'},getUsersByDynamicGroup:{groupId:'Edm.Int64',activeOnly:'Edm.Boolean'}})){
+  const fn=nodes(doc,'FunctionImport').filter(x=>x.getAttribute('Name')===name);if(fn.length!==1)throw Error('METADATA_FUNCTION_'+name);
+  const ps=nodes(fn[0],'Parameter');for(const [p,t] of Object.entries(parameters)){if(!ps.some(x=>x.getAttribute('Name')===p&&x.getAttribute('Type')===t))throw Error('METADATA_PARAMETER_'+name);}
+ }
+ return {validated:true};
+}
+function urlFor(path,origin){
+ const base=origin+'/odata/v2/';const u=new URL(path,base);
+ if(u.origin!==origin||u.username||u.password||!u.pathname.startsWith('/odata/v2/')||u.hash)throw Error('CROSS_ORIGIN_OR_PATH');
+ const tail=u.pathname.slice('/odata/v2/'.length);
+ if(!/^(\\$metadata|DynamicGroup(?:\\([^/]*\\))?|DGField\\([^/]*\\)|User|UserAccount|getExpandedDynamicGroupById|getUsersByDynamicGroup|upsert)$/.test(tail))throw Error('ENDPOINT_DENIED');
+ return u;
+}
+function guard(config){if(!/^https:\\/\\//.test(config.expectedOrigin)||location.origin!==config.expectedOrigin||new URL(config.expectedOrigin).origin!==config.expectedOrigin)throw Error('WRONG_AUTHENTICATED_ORIGIN');}
+function dispatch(config,nonce,r){
+ try{
+  guard(config);if(!/^[a-f0-9]{32}$/.test(nonce))throw Error('NONCE_INVALID');
+  const signature=JSON.stringify(r);if(slots.has(nonce)){const s=slots.get(nonce);if(s.signature!==signature)throw Error('NONCE_REUSED');return s.result||{pending:true};}
+  const u=urlFor(r.path,config.expectedOrigin);
+  if(r.method!=='GET'&&r.method!=='POST')throw Error('METHOD_DENIED');
+  if(r.method==='POST'){
+   if(config.mode!=='Execute'||config.devValidated!==true||config.exclusiveWriter!==true||u.pathname!=='/odata/v2/upsert'||!r.write||!r.body||r.body.groupID!==undefined||r.body.__metadata?.uri!=='DynamicGroup'||r.body.groupType!=='permission')throw Error('WRITE_GUARD');
+  }else if(r.write||r.body||u.pathname==='/odata/v2/upsert')throw Error('READ_GUARD');
+  for(const [old,s] of slots)if(s.result)slots.delete(old);
+  const slot={signature,result:null};slots.set(nonce,slot);
+  (async()=>{
+   try{
+    for(let attempt=0;attempt<3;attempt++){
+     guard(config);const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),10000);
+     let response;
+     try{const headers={Accept:'application/json'};if(u.pathname.endsWith('/$metadata')){headers.Accept='application/xml';headers['X-CSRF-Token']='Fetch';}if(r.write){headers['Content-Type']='application/json';if(csrf)headers['X-CSRF-Token']=csrf;}
+      response=await fetch(u.href,{method:r.method,headers,body:r.write?JSON.stringify(r.body):undefined,credentials:'same-origin',redirect:'error',cache:'no-store',signal:controller.signal});
+      const token=response.headers.get('x-csrf-token');if(token&&token.toLowerCase()!=='required')csrf=token;
+      if(!r.write&&[429,502,503,504].includes(response.status)&&attempt<2){const seconds=Math.min(3,Math.max(0,Number(response.headers.get('retry-after'))||1));await new Promise(resolve=>setTimeout(resolve,seconds*1000));continue;}
+      let body=null;
+      if(response.ok){const text=await response.text();body=u.pathname.endsWith('/$metadata')?checkMetadata(text):JSON.parse(text);}
+      // Raw error bodies, cookies and tokens never leave the browser.
+      slot.result={pending:false,response:{status:response.status,body,code:response.ok?'':'HTTP_REJECTED'}};return;
+     }finally{clearTimeout(timer);}
+    }
+   }catch(e){slot.result={pending:false,response:{status:0,body:null,code:'TRANSPORT_OR_SCHEMA_FAILURE'}};}
+  })();return {pending:true};
+ }catch(e){return {pending:false,response:{status:0,body:null,code:'TRANSPORT_GUARD'}};}
+}
+function forget(nonce){slots.delete(nonce);}
+const api={dispatch,guard,urlFor,checkMetadata,forget};if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.PGBrowser=api;
+})(typeof globalThis!=='undefined'?globalThis:this);
+
+window.__PGBuild='66bd6a37af09ef1bb59c3d9ca279fc4aa97b92819e2d641ea2549aab90200862';}
+function decode(s){return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(s),c=>c.charCodeAt(0))));}function encode(v){return btoa(unescape(encodeURIComponent(JSON.stringify(v))));}
+const f=decode('%FrameB64%');try{PGBrowser.guard(f.config);return encode(PGEngine.tick(f));}catch(e){return encode({kind:'OUTCOME',frame:f,outcome:{status:'BROWSER_BLOCKED',code:'WRONG_ORIGIN_OR_RUNTIME',halt:true}});}
+}''' Result=> TickB64

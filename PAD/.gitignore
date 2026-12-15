@@ -1,0 +1,16 @@
+node_modules/
+__pycache__/
+*.har
+*.local.*
+*.intent.json
+*.guard
+*.active.json
+checkpoint.json
+journal.jsonl
+runs/
+*.log
+*.xlsx
+!templates/SyntheticPermissionGroups.xlsx
+*.xlsx.inspect.ndjson
+results/*
+!results/offline-tests.json

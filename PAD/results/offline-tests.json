@@ -1,0 +1,98 @@
+{
+  "scope": "Offline synthetic data only. No live SAP execution or Windows PAD import.",
+  "runtimes": {
+    "node": "v24.24.0",
+    "powershell": "7.4.6"
+  },
+  "checks": [
+    {
+      "check": "engine",
+      "status": "PASS",
+      "seconds": 0.458,
+      "tests": 50,
+      "pass": 50,
+      "fail": 0,
+      "skipped": 0
+    },
+    {
+      "check": "browser",
+      "status": "PASS",
+      "seconds": 2.207,
+      "tests": 23,
+      "pass": 23,
+      "fail": 0,
+      "skipped": 0
+    },
+    {
+      "check": "powershell_state",
+      "status": "PASS",
+      "seconds": 1.168,
+      "assertions": 27
+    },
+    {
+      "check": "workbook_negative",
+      "status": "PASS",
+      "seconds": 1.098,
+      "assertions": 23
+    },
+    {
+      "check": "integration",
+      "status": "PASS",
+      "seconds": 3.233,
+      "detail": {
+        "status": "PASS",
+        "groupsPlanned": 3,
+        "groupsCreatedInSyntheticServer": 3,
+        "requests": 79,
+        "writes": 3,
+        "liveSAP": "NOT_RUN"
+      }
+    },
+    {
+      "check": "embedded_pages",
+      "status": "PASS",
+      "seconds": 0.893,
+      "detail": {
+        "pages": 5,
+        "embeddedScripts": [
+          {
+            "page": "Library",
+            "language": "js",
+            "status": "PASS"
+          },
+          {
+            "page": "Main",
+            "language": "ps1",
+            "status": "PASS"
+          },
+          {
+            "page": "PermissionGroupEngine",
+            "language": "js",
+            "status": "PASS"
+          },
+          {
+            "page": "PermissionGroupEngine",
+            "language": "js",
+            "status": "PASS"
+          },
+          {
+            "page": "ReportEngine",
+            "language": "ps1",
+            "status": "PASS"
+          },
+          {
+            "page": "WorkbookReader",
+            "language": "ps1",
+            "status": "PASS"
+          }
+        ],
+        "actionNamesMatchedReference": true,
+        "nativePADImport": "NOT_RUN"
+      }
+    }
+  ],
+  "nativePADImport": "NOT_RUN",
+  "windowsPowerShell51Runtime": "NOT_RUN",
+  "liveSAP": "NOT_RUN",
+  "originalWorkbook": "UNAVAILABLE_USER_AUTHORIZED_SYNTHETIC"
+}

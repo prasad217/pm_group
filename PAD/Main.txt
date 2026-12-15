@@ -1,0 +1,52 @@
+Scripting.RunPowershellScript Script: $'''# Configure this Main action locally. Never commit real tenant or workbook settings.
+$config=@{
+ workbookPath=''
+ sheetName='Permission Groups'
+ expectedOrigin=''
+ mode='Plan'
+ referenceGroupId=''
+ devValidated=$false
+ exclusiveWriter=$false
+ reportsRoot=(Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'SFPermissionGroups')
+ resumeCheckpoint=''
+ priorWorkerStopped=$false
+}
+[Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes((ConvertTo-Json -InputObject $config -Compress)))
+''' ScriptOutput=> ConfigB64 ScriptError=> ScriptError
+IF ScriptError <> $'''''' THEN
+    EXIT Code: 1 ErrorMessage: ScriptError
+END
+CALL WorkbookReader
+IF Boot['status'] <> $'''READY''' THEN
+    EXIT Code: 1 ErrorMessage: BootJson
+END
+SET FrameB64 TO Boot['frameB64']
+SET Origin TO Boot['origin']
+WebAutomation.LaunchChrome.AttachToChromeByUrl TabUrl: Origin AttachTimeout: 30 BrowserInstance=> Browser
+SET Finished TO False
+LOOP EngineCycle FROM 1 TO 100000 STEP 1
+    CALL Library
+    CALL ReportEngine
+    SET FrameB64 TO Control['frameB64']
+    IF Control['status'] = $'''REQUEST''' THEN
+        SET RequestB64 TO Control['requestB64']
+        CALL PermissionGroupEngine
+        CALL ReportEngine
+        SET FrameB64 TO Control['frameB64']
+    ELSE
+        IF Control['status'] <> $'''CONTINUE''' THEN
+            SET Finished TO True
+            EXIT LOOP
+        END
+    END
+END
+IF Finished = False THEN
+    EXIT Code: 1 ErrorMessage: $'''Cycle limit reached. Inspect local checkpoint and reconcile before resuming.'''
+END
+IF Control['status'] = $'''HALTED''' THEN
+    EXIT Code: 1 ErrorMessage: ControlJson
+END
+IF Control['hasFailures'] = True THEN
+    EXIT Code: 1 ErrorMessage: ControlJson
+END
+Display.ShowMessageDialog.ShowMessage Title: $'''Permission Group execution result''' Message: ControlJson Icon: Display.Icon.None Buttons: Display.Buttons.OK DefaultButton: Display.DefaultButton.Button1 IsTopMost: True ButtonPressed=> ButtonPressed
